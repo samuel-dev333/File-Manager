@@ -15,7 +15,7 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 - SU/root: verificação simples, somente após ação explícita do usuário.
 
 ### Windows
-- Aplicativo nativo C++/Win32 inicial para selecionar e listar pastas.
+- Aplicativo nativo C++/Win32 com navegação por pastas, criação de diretórios, cópia, movimentação e exclusão com confirmação.
 - Build separado para x86, x86_64 e ARM64.
 - Runtime MSVC configurado estaticamente (/MT); o executável atual não depende de DLLs redistribuíveis de terceiros. DLLs do próprio Windows continuam sendo fornecidas pelo sistema.
 
@@ -81,11 +81,11 @@ Requer Visual Studio C++ Build Tools e CMake:
 
 - RAR e formatos GZ/BZ2/XZ avulsos.
 - Extração direta de arquivos compactados para uma pasta escolhida pelo usuário; a extração atual ainda usa cache privado.
-- Integração de visualizadores e reprodutores no Windows.
+- Visualizadores e reprodutores internos no Windows; a abertura de arquivos ainda exibe um aviso de indisponibilidade.
 - Visualização avançada de documentos Office.
 - GIF animado e renderizador SVG dedicado.
 - Busca avançada, favoritos, histórico, abas, operações em lote e fila de transferências.
-- Sincronização de operações e prevenção avançada de conflitos de nomes durante cópia/movimentação.
+- Renomeação no Windows, prevenção avançada de conflitos e fila de transferências.
 - Testes em dispositivos Android físicos e nos três alvos Windows.
 
 A compatibilidade declarada precisa ser confirmada por builds e testes nos sistemas e arquiteturas de destino. Um build bem-sucedido não substitui testes de execução nos dispositivos.
