@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (showRootAfterPermission && StorageAccess.hasAllFilesAccess()) {
+        if (showRootAfterPermission && StorageAccess.hasAllFilesAccess(this)) {
             showRootAfterPermission = false;
             DocumentFile root = DocumentFile.fromFile(Environment.getExternalStorageDirectory());
             showFolder(root);
@@ -103,18 +103,25 @@ public final class MainActivity extends Activity {
                     status.setText("Não foi possível abrir as configurações de acesso especial.");
                 }
             }
-        } else {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            status.setText("Android 10 usa armazenamento com escopo. Escolha uma pasta pelo seletor do Android.");
+            openFolderPicker();
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             requestPermissions(new String[] {
                     "android.permission.READ_EXTERNAL_STORAGE",
                     "android.permission.WRITE_EXTERNAL_STORAGE"
             }, REQUEST_LEGACY_STORAGE);
+        } else {
+            showFolder(DocumentFile.fromFile(Environment.getExternalStorageDirectory()));
         }
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == REQUEST_LEGACY_STORAGE) {
-            if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (results.length >= 2
+                    && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    && results[1] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 showFolder(DocumentFile.fromFile(Environment.getExternalStorageDirectory()));
                 status.setText("Permissão de armazenamento concedida.");
             } else {
