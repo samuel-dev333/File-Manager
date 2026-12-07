@@ -99,3 +99,14 @@ A compatibilidade declarada precisa ser confirmada por builds e testes nos siste
 ## Licença
 
 O repositório ainda não definiu uma licença de distribuição.
+
+
+## File Manager Unified API
+
+O contrato único da API está em `api/openapi.yaml` (OpenAPI 3.1.0), com versão independente `1.0.0`. Ele define operações de arquivos, compactação, consulta de tarefas e capacidades.
+
+A API prevê dois transportes com o mesmo contrato:
+- **Local (Android):** comunicação por IPC/serviço Android entre dois aplicativos instalados no mesmo dispositivo. O File Manager atua como provedor e o outro app como cliente; o usuário concede acesso e o provedor valida cada operação.
+- **Rede (HTTPS):** cliente chama o serviço hospedado e autenticado sem instalar o File Manager. Esse modo trabalha com arquivos enviados ao serviço ou já armazenados nele. Não pode acessar arquivos locais do telefone do cliente sem um agente local instalado.
+
+O arquivo OpenAPI é a especificação do contrato, não um servidor publicado. Para disponibilizar o modo de rede ainda é necessário implementar e hospedar o backend HTTPS, configurar domínio, armazenamento, autenticação e limites. Para o modo local ainda é necessário implementar o serviço IPC Android e as permissões de integração. Não se deve expor comandos SU/root pela rede; privilégios locais ficam limitados ao dispositivo, com autorização explícita.
