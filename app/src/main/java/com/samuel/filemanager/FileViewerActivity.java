@@ -11,6 +11,7 @@ import android.os.ParcelFileDescriptor;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -116,7 +117,9 @@ public final class FileViewerActivity extends Activity {
                 extract.setOnClickListener(v -> extractArchive(archiveFile));
                 root.addView(extract);
             } else if (isText(mime, lower)) {
-                TextView content = new TextView(this);
+                EditText content = new EditText(this);
+                content.setGravity(android.view.Gravity.TOP);
+                content.setTextSize(14);
                 try (InputStream in = getContentResolver().openInputStream(uri);
                      BufferedReader reader = new BufferedReader(new InputStreamReader(in,
                              java.nio.charset.StandardCharsets.UTF_8))) {
@@ -129,9 +132,26 @@ public final class FileViewerActivity extends Activity {
                 }
                 ScrollView scroll = new ScrollView(this); scroll.addView(content);
                 root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+                Button save = new Button(this); save.setText("Salvar alterações");
+                save.setOnClickListener(v -> {
+                    try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                        if (out == null) throw new IllegalStateException("O provedor não permite gravação.");
+                        out.write(content.getText().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        new android.app.AlertDialog.Builder(this).setMessage("Arquivo salvo.")
+                                .setPositiveButton("OK", null).show();
+                    } catch (Exception error) {
+                        new android.app.AlertDialog.Builder(this).setTitle("Não foi possível salvar")
+                                .setMessage(error.getMessage()).setPositiveButton("OK", null).show();
+                    }
+                });
+                root.addView(save);
             } else {
                 TextView unsupported = new TextView(this);
-                unsupported.setText("Visualizador interno ainda não disponível para: " + mime);
+                FileTypeRegistry.Info info = FileTypeRegistry.lookup(lower);
+                if (info == null) unsupported.setText("Formato não identificado. Tipo MIME: " + mime);
+                else unsupported.setText("Formato reconhecido\nCategoria: " + info.category
+                        + "\nSuporte: " + info.capability
+                        + "\nVisualizador/decodificador específico ainda não integrado.");
                 root.addView(unsupported);
             }
         } catch (Exception e) {
@@ -160,7 +180,10 @@ public final class FileViewerActivity extends Activity {
         return name.endsWith(".zip") || name.endsWith(".7z") || name.endsWith(".tar")
                 || name.endsWith(".tgz") || name.endsWith(".tar.gz")
                 || name.endsWith(".tar.bz2") || name.endsWith(".tbz2")
-                || name.endsWith(".tar.xz") || name.endsWith(".txz");
+                || name.endsWith(".tar.xz") || name.endsWith(".txz")
+                || name.endsWith(".jar") || name.endsWith(".mcpack")
+                || name.endsWith(".mcpakc") || name.endsWith(".mcaddon")
+                || name.endsWith(".mcworld") || name.endsWith(".mctemplate");
     }
 
     private File cacheArchive(Uri uri, String name) throws Exception {
@@ -255,7 +278,11 @@ public final class FileViewerActivity extends Activity {
         if (n.endsWith(".mov")) return "video/quicktime";
         if (n.endsWith(".mkv")) return "video/x-matroska";
         if (n.endsWith(".pdf")) return "application/pdf";
-        return null;
+        if (n.endsWith(".jar") || n.endsWith(".mcpack") || n.endsWith(".mcpakc")
+                || n.endsWith(".mcaddon") || n.endsWith(".mcworld")
+                || n.endsWith(".mctemplate")) return "application/zip";
+        FileTypeRegistry.Info info = FileTypeRegistry.lookup(n);
+        return info == null ? null : info.mime;
     }
 
     @Override protected void onDestroy() {
