@@ -21,7 +21,7 @@ final class FileTypeRegistry {
 
     private static final Map<String, Info> TYPES = new HashMap<>();
     static {
-        add("Imagem", "visualizador do sistema/preview básico", "image/*",
+        add("Imagem", "visualizador do sistema/preview básico", "application/octet-stream",
             "jpg jpeg jpe png apng gif webp bmp dib tif tiff ico heic heif avif jfif raw cr2 cr3 nef nrw arw srf sr2 dng raf rw2 orf pef x3f psd psb ai eps ps svg svgz tga exr hdr dds ktx ktx2 basis jp2 j2k jpf jpx jpm mj2 pcx ppm pgm pbm pnm pam xbm xpm");
         add("3D e CAD", "reconhecido; requer visualizador especializado", "model/*",
             "obj mtl fbx gltf glb stl dae 3ds blend abc usd usdz usdc usda ply pcd xyz vdb vox step stp iges igs brep dwg dxf dgn ifc rvt rfa skp 3mf amf gcode gco gc gz");
