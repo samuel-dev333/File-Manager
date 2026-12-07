@@ -93,25 +93,18 @@ public final class FileViewerActivity extends Activity {
                 next.setOnClickListener(v -> showPdfPage(root,
                         Math.min(pdfPage + 1, pdfRenderer.getPageCount() - 1)));
                 root.addView(next);
-            } else if (lower.endsWith(".zip")) {
+            } else if (isSupportedArchive(lower)) {
+                File archiveFile = cacheArchive(uri, lower);
                 TextView archiveInfo = new TextView(this);
-                StringBuilder entries = new StringBuilder("Conteúdo do ZIP:\n");
-                try (ZipInputStream zip = new ZipInputStream(getContentResolver().openInputStream(uri))) {
-                    ZipEntry entry;
-                    int count = 0;
-                    while ((entry = zip.getNextEntry()) != null && count++ < 10000) {
-                        entries.append(entry.isDirectory() ? "[PASTA] " : "[ARQUIVO] ")
-                                .append(entry.getName()).append('\n');
-                        zip.closeEntry();
-                    }
-                }
+                StringBuilder entries = new StringBuilder("Conteúdo do arquivo:\n");
+                for (String entry : ArchiveManager.list(archiveFile)) entries.append(entry).append('\n');
                 archiveInfo.setText(entries.toString());
                 ScrollView archiveScroll = new ScrollView(this);
                 archiveScroll.addView(archiveInfo);
                 root.addView(archiveScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
                 Button extract = new Button(this);
-                extract.setText("Extrair ZIP para armazenamento temporário do app");
-                extract.setOnClickListener(v -> extractZip(uri));
+                extract.setText("Extrair para armazenamento temporário do app");
+                extract.setOnClickListener(v -> extractArchive(archiveFile));
                 root.addView(extract);
             } else if (isText(mime, lower)) {
                 TextView content = new TextView(this);
@@ -152,6 +145,36 @@ public final class FileViewerActivity extends Activity {
             root.addView(image, 1, new LinearLayout.LayoutParams(-1, 0, 1f));
             pdfPage = index;
         } catch (Exception ignored) {}
+    }
+
+    private boolean isSupportedArchive(String name) {
+        return name.endsWith(".zip") || name.endsWith(".7z") || name.endsWith(".tar")
+                || name.endsWith(".tgz") || name.endsWith(".tar.gz")
+                || name.endsWith(".tar.bz2") || name.endsWith(".tbz2")
+                || name.endsWith(".tar.xz") || name.endsWith(".txz");
+    }
+
+    private File cacheArchive(Uri uri, String name) throws Exception {
+        File file = new File(getCacheDir(), "archive_" + System.currentTimeMillis() + "_" + name);
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             FileOutputStream out = new FileOutputStream(file)) {
+            byte[] buffer = new byte[8192]; int read;
+            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+        }
+        return file;
+    }
+
+    private void extractArchive(File archive) {
+        try {
+            File destination = new File(getCacheDir(), "extracted_" + System.currentTimeMillis());
+            ArchiveManager.extract(archive, destination);
+            new android.app.AlertDialog.Builder(this).setTitle("Extração concluída")
+                    .setMessage("Extraído no armazenamento temporário privado do aplicativo.")
+                    .setPositiveButton("OK", null).show();
+        } catch (Exception e) {
+            new android.app.AlertDialog.Builder(this).setTitle("Falha ao extrair")
+                    .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+        }
     }
 
     private void extractZip(Uri uri) {
