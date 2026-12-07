@@ -15,6 +15,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.documentfile.provider.DocumentFile;
 import com.samuel.filemanager.access.RootAccess;
+import com.samuel.filemanager.access.PrivilegeAccess;
 import com.samuel.filemanager.access.ShizukuAccess;
 import com.samuel.filemanager.access.StorageAccess;
 
@@ -71,6 +72,11 @@ public final class MainActivity extends Activity {
         root.setText("Verificar SU (root)");
         root.setOnClickListener(v -> checkRoot());
         page.addView(root);
+
+        Button privilege = new Button(this);
+        privilege.setText("Detectar SU / Magisk / KernelSU / APatch / ADB");
+        privilege.setOnClickListener(v -> inspectPrivilegeMethods());
+        page.addView(privilege);
 
         listing = new LinearLayout(this);
         listing.setOrientation(LinearLayout.VERTICAL);
@@ -325,6 +331,24 @@ public final class MainActivity extends Activity {
         } else {
             status.setText("Sui/Shizuku ativo e autorizado.");
         }
+    }
+
+    private void inspectPrivilegeMethods() {
+        status.setText("Verificando gerenciadores e autorização SU...");
+        new Thread(() -> {
+            PrivilegeAccess.Report report =
+                    new PrivilegeAccess().inspectAfterUserAction(this);
+            StringBuilder message = new StringBuilder();
+            message.append(report.rootGranted
+                    ? "SU: acesso root confirmado. "
+                    : "SU: não autorizado ou indisponível. ");
+            message.append("Gerenciadores detectados: ");
+            message.append(report.managers.isEmpty()
+                    ? "nenhum identificado (a detecção por pacote pode ser limitada)."
+                    : String.join(", ", report.managers) + ".");
+            message.append(" ADB: conexão externa de depuração; o APK não consegue ativar nem conceder ADB sozinho.");
+            runOnUiThread(() -> status.setText(message.toString()));
+        }).start();
     }
 
     private void checkRoot() {
