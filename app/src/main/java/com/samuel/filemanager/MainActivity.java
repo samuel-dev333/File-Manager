@@ -1,6 +1,10 @@
 package com.samuel.filemanager;
 
 import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
@@ -25,6 +29,8 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_LEGACY_STORAGE = 1003;
     private TextView status;
     private LinearLayout listing;
+    private EditText searchInput;
+    private String filterText = "";
     private DocumentFile currentFolder;
     private DocumentFile pendingItem;
     private String pendingOperation;
@@ -35,56 +41,137 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(24, 24, 24, 24);
-        TextView title = new TextView(this);
-        title.setText("File Manager");
-        title.setTextSize(26);
-        page.addView(title);
-        status = new TextView(this);
-        status.setText("Escolha uma pasta ou conceda acesso amplo ao armazenamento.");
-        page.addView(status);
+        page.setPadding(dp(18), dp(18), dp(18), dp(12));
+        page.setBackgroundColor(Color.rgb(10, 16, 29));
 
-        Button open = new Button(this);
-        open.setText("Abrir pasta (seletor Android)");
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        TextView logo = new TextView(this);
+        logo.setText("FM");
+        logo.setTextColor(Color.WHITE);
+        logo.setTextSize(17);
+        logo.setTypeface(Typeface.DEFAULT_BOLD);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(round(0xFF2563EB, 18));
+        header.addView(logo, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.setPadding(dp(12), 0, 0, 0);
+        TextView title = label("File Manager", 23, Color.WHITE, true);
+        TextView subtitle = label("SEUS ARQUIVOS, EM UM SÓ LUGAR", 10, 0xFF94A3B8, true);
+        brand.addView(title); brand.addView(subtitle);
+        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView menu = label("⋮", 27, Color.WHITE, true);
+        menu.setGravity(Gravity.CENTER);
+        menu.setOnClickListener(v -> showToolsMenu());
+        header.addView(menu, new LinearLayout.LayoutParams(dp(42), dp(48)));
+        page.addView(header);
+
+        TextView welcome = label("Gerencie seus arquivos", 18, Color.WHITE, true);
+        welcome.setPadding(0, dp(24), 0, dp(4));
+        page.addView(welcome);
+        TextView hint = label("Navegue, organize e visualize seus arquivos.", 13, 0xFF94A3B8, false);
+        page.addView(hint);
+
+        searchInput = new EditText(this);
+        searchInput.setSingleLine(true);
+        searchInput.setTextColor(Color.WHITE);
+        searchInput.setHintTextColor(0xFF94A3B8);
+        searchInput.setHint("⌕   Buscar arquivos e pastas");
+        searchInput.setTextSize(14);
+        searchInput.setPadding(dp(16), 0, dp(16), 0);
+        searchInput.setBackground(round(0xFF172235, 16));
+        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(-1, dp(52));
+        searchParams.topMargin = dp(20);
+        page.addView(searchInput, searchParams);
+        searchInput.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int st, int count, int after) {}
+            public void onTextChanged(CharSequence s, int st, int before, int count) {
+                filterText = s.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                if (currentFolder != null) showFolder(currentFolder);
+            }
+            public void afterTextChanged(android.text.Editable e) {}
+        });
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0, dp(16), 0, dp(14));
+        Button open = actionButton("＋  Abrir pasta", 0xFF2563EB);
         open.setOnClickListener(v -> openFolderPicker());
-        page.addView(open);
-
-        Button storage = new Button(this);
-        storage.setText("Autorizar armazenamento completo");
-        storage.setOnClickListener(v -> requestAllFilesAccess());
-        page.addView(storage);
-
-        Button unknownSources = new Button(this);
-        unknownSources.setText("Configurar instalação de APKs externos");
-        unknownSources.setOnClickListener(v -> openUnknownSourcesSettings());
-        page.addView(unknownSources);
-
-        Button newFolder = new Button(this);
-        newFolder.setText("Nova pasta nesta localização");
+        actions.addView(open, new LinearLayout.LayoutParams(0, dp(48), 1));
+        Button newFolder = actionButton("Nova pasta", 0xFF1E293B);
         newFolder.setOnClickListener(v -> createFolder());
-        page.addView(newFolder);
+        LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0, dp(48), 1);
+        second.leftMargin = dp(10);
+        actions.addView(newFolder, second);
+        page.addView(actions);
 
-        Button sui = new Button(this);
-        sui.setText("Verificar Sui / Shizuku");
-        sui.setOnClickListener(v -> checkShizuku());
-        page.addView(sui);
-        Button root = new Button(this);
-        root.setText("Verificar SU (root)");
-        root.setOnClickListener(v -> checkRoot());
-        page.addView(root);
+        LinearLayout statusCard = new LinearLayout(this);
+        statusCard.setOrientation(LinearLayout.VERTICAL);
+        statusCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+        statusCard.setBackground(round(0xFF14243A, 14));
+        TextView statusTitle = label("STATUS", 10, 0xFF60A5FA, true);
+        statusCard.addView(statusTitle);
+        status = label("Escolha uma pasta para começar.", 12, 0xFFE2E8F0, false);
+        status.setPadding(0, dp(4), 0, 0);
+        statusCard.addView(status);
+        page.addView(statusCard);
 
-        Button privilege = new Button(this);
-        privilege.setText("Detectar SU / Magisk / KernelSU / APatch / ADB");
-        privilege.setOnClickListener(v -> inspectPrivilegeMethods());
-        page.addView(privilege);
+        TextView section = label("ARQUIVOS E PASTAS", 11, 0xFF94A3B8, true);
+        section.setPadding(2, dp(20), 0, dp(10));
+        page.addView(section);
 
         listing = new LinearLayout(this);
         listing.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
         scroll.addView(listing);
-        page.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(page);
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private GradientDrawable round(int color, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radius));
+        return drawable;
+    }
+
+    private TextView label(String text, float size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
+    }
+
+    private Button actionButton(String text, int color) {
+        Button button = new Button(this);
+        button.setText(text);
+        button.setTextSize(13);
+        button.setTextColor(Color.WHITE);
+        button.setAllCaps(false);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setBackground(round(color, 14));
+        button.setPadding(dp(8), 0, dp(8), 0);
+        return button;
+    }
+
+    private void showToolsMenu() {
+        String[] options = {"Autorizar armazenamento completo", "Configurar instalação de APKs", "Verificar Sui / Shizuku", "Verificar SU (root)", "Detectar métodos de privilégio"};
+        new AlertDialog.Builder(this).setTitle("Ferramentas").setItems(options, (dialog, which) -> {
+            if (which == 0) requestAllFilesAccess();
+            else if (which == 1) openUnknownSourcesSettings();
+            else if (which == 2) checkShizuku();
+            else if (which == 3) checkRoot();
+            else inspectPrivilegeMethods();
+        }).show();
     }
 
     @Override protected void onResume() {
@@ -222,19 +309,42 @@ public final class MainActivity extends Activity {
     private void showFolder(DocumentFile folder) {
         currentFolder = folder;
         listing.removeAllViews();
-        TextView heading = new TextView(this);
-        heading.setText("Conteúdo de " + folder.getName());
-        heading.setTextSize(18);
-        listing.addView(heading);
+        TextView path = label("📂  " + (folder.getName() == null ? "Armazenamento" : folder.getName()), 16, Color.WHITE, true);
+        path.setPadding(dp(12), dp(14), dp(12), dp(14));
+        path.setBackground(round(0xFF172235, 14));
+        listing.addView(path);
+        int shown = 0;
         for (DocumentFile item : folder.listFiles()) {
-            Button entry = new Button(this);
             String name = item.getName() == null ? "(sem nome)" : item.getName();
+            if (!filterText.isEmpty() && !name.toLowerCase(java.util.Locale.ROOT).contains(filterText)) continue;
+            shown++;
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(12), dp(10), dp(10), dp(10));
+            row.setBackground(round(0xFF111C2E, 13));
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, dp(66));
+            rowParams.topMargin = dp(7);
+            TextView icon = label(item.isDirectory() ? "📁" : "📄", 23, Color.WHITE, false);
+            icon.setGravity(Gravity.CENTER);
+            row.addView(icon, new LinearLayout.LayoutParams(dp(42), -1));
+            LinearLayout details = new LinearLayout(this);
+            details.setOrientation(LinearLayout.VERTICAL);
+            details.setGravity(Gravity.CENTER_VERTICAL);
+            TextView filename = label(name, 14, 0xFFF1F5F9, true);
+            filename.setMaxLines(1);
+            filename.setEllipsize(android.text.TextUtils.TruncateAt.END);
             String detail = item.isDirectory() ? "Pasta" : NativeBridge.formatBytes(item.length());
-            entry.setText((item.isDirectory() ? "📁  " : "📄  ") + name + "  ·  " + detail);
-            entry.setOnClickListener(v -> {
+            TextView metadata = label(detail, 11, 0xFF94A3B8, false);
+            details.addView(filename);
+            details.addView(metadata);
+            row.addView(details, new LinearLayout.LayoutParams(0, -1, 1));
+            TextView more = label("⋮", 22, 0xFF94A3B8, true);
+            more.setGravity(Gravity.CENTER);
+            row.addView(more, new LinearLayout.LayoutParams(dp(32), -1));
+            row.setOnClickListener(v -> {
                 if (item.isDirectory()) {
                     showFolder(item);
-                    status.setText("Pasta: " + name);
+                    status.setText("Pasta aberta: " + name);
                 } else {
                     Intent view = new Intent(this, FileViewerActivity.class);
                     view.setDataAndType(item.getUri(), getContentResolver().getType(item.getUri()));
@@ -243,11 +353,15 @@ public final class MainActivity extends Activity {
                     startActivity(view);
                 }
             });
-            entry.setOnLongClickListener(v -> {
-                showItemActions(item);
-                return true;
-            });
-            listing.addView(entry);
+            row.setOnLongClickListener(v -> { showItemActions(item); return true; });
+            more.setOnClickListener(v -> showItemActions(item));
+            listing.addView(row, rowParams);
+        }
+        if (shown == 0) {
+            TextView empty = label(filterText.isEmpty() ? "Esta pasta está vazia." : "Nenhum arquivo corresponde à busca.", 13, 0xFF94A3B8, false);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(12), dp(28), dp(12), dp(28));
+            listing.addView(empty);
         }
     }
 
