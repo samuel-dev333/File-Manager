@@ -53,6 +53,11 @@ public final class MainActivity extends Activity {
         storage.setOnClickListener(v -> requestAllFilesAccess());
         page.addView(storage);
 
+        Button unknownSources = new Button(this);
+        unknownSources.setText("Configurar instalação de APKs externos");
+        unknownSources.setOnClickListener(v -> openUnknownSourcesSettings());
+        page.addView(unknownSources);
+
         Button newFolder = new Button(this);
         newFolder.setText("Nova pasta nesta localização");
         newFolder.setOnClickListener(v -> createFolder());
@@ -83,6 +88,28 @@ public final class MainActivity extends Activity {
             DocumentFile root = DocumentFile.fromFile(Environment.getExternalStorageDirectory());
             showFolder(root);
             status.setText("Acesso amplo autorizado. Algumas pastas protegidas pelo Android continuam restritas.");
+        }
+    }
+
+    private void openUnknownSourcesSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (getPackageManager().canRequestPackageInstalls()) {
+                status.setText("Este aplicativo já está autorizado a solicitar instalações. Revise cada APK antes de instalar.");
+                return;
+            }
+            Intent settings = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+            try {
+                startActivity(settings);
+                status.setText("Ative a permissão somente se confiar na origem do APK.");
+            } catch (Exception e) {
+                status.setText("Não foi possível abrir a configuração de fontes externas.");
+            }
+        } else {
+            status.setText("Nesta versão do Android, a opção de fontes desconhecidas fica nas configurações de segurança do sistema.");
+            Intent settings = new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS);
+            try { startActivity(settings); }
+            catch (Exception e) { status.setText("Abra Configurações > Segurança para localizar fontes desconhecidas."); }
         }
     }
 
