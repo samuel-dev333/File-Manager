@@ -5,7 +5,7 @@ plugins {
 android {
     namespace = "com.samuel.filemanager"
     compileSdk = 36
-    ndkVersion = "28.2.13676358"
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = "com.samuel.filemanager"
