@@ -12,6 +12,7 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 - Reprodução interna inicial de áudio e vídeo, condicionada aos codecs suportados pelo dispositivo.
 - Leitura e extração de ZIP, 7Z, TAR, TGZ, TAR.GZ, TAR.BZ2, TBZ2, TAR.XZ e TXZ, por Apache Commons Compress. A extração usa cache privado, valida caminhos e aplica limites de arquivos e bytes.
 - Sui/Shizuku: detecção do serviço e solicitação de autorização pela API oficial.
+- Permissões declaradas para impedir suspensão durante tarefas que precisem manter a CPU ativa (`WAKE_LOCK`) e permitir serviços em primeiro plano (`FOREGROUND_SERVICE`); não mantêm o telefone acordado continuamente.
 - SU/root: verificação simples, somente após ação explícita do usuário.
 
 ### Windows
