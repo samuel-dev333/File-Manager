@@ -3,15 +3,16 @@ info:
   title: File Manager Unified API
   version: 1.0.0
   description: >
-    Uma API externa única para operações de arquivos. O mesmo contrato pode
-    ser transportado por IPC local quando o File Manager está instalado no
-    Android, ou por HTTPS quando o cliente usa o serviço hospedado sem instalar
-    o aplicativo. O modo remoto opera apenas sobre arquivos enviados ou
-    armazenados no serviço remoto; ele não acessa o armazenamento do telefone
-    de um usuário que não tenha o File Manager instalado.
-servers:
-  - url: https://api.example.invalid/v1
-    description: Endereço de hospedagem a configurar antes da publicação.
+    Contrato unificado para o File Manager. O transporte Android IPC possui
+    uma implementação local inicial, somente leitura, para capacidades,
+    listagem e metadados de URIs SAF que o aplicativo cliente já recebeu
+    explicitamente do Android. Operações de escrita e arquivos compactados
+    ainda não estão disponíveis no IPC. O transporte HTTPS é apenas planejado:
+    não existe backend hospedado neste repositório. O modo remoto futuro deverá
+    operar apenas sobre arquivos enviados ou armazenados no serviço remoto; ele
+    não acessará diretamente o armazenamento local do telefone.
+servers: []
+
 tags:
   - name: Files
   - name: Archives
@@ -19,6 +20,7 @@ tags:
   - name: Capabilities
 security:
   - bearerAuth: []
+  - {}
 paths:
   /capabilities:
     get:
@@ -37,6 +39,10 @@ paths:
                     type: string
                     enum: [android-ipc, https]
                   operations:
+                    type: array
+                    items:
+                      type: string
+                  limitations:
                     type: array
                     items:
                       type: string
@@ -59,7 +65,7 @@ paths:
           description: Identificador opaco do diretório; não é um caminho arbitrário.
       responses:
         '200':
-          description: Itens do diretório
+          description: Itens de uma árvore SAF para a qual o cliente já possui concessão de leitura. No IPC local, envie a URI da árvore no parâmetro parentId.
           content:
             application/json:
               schema:
@@ -79,7 +85,7 @@ paths:
         - $ref: '#/components/parameters/FileId'
       responses:
         '200':
-          description: Metadados
+          description: Metadados. No IPC local, fileId é o identificador opaco devolvido por listFiles.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FileEntry' }
