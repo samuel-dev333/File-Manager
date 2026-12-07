@@ -16,4 +16,12 @@ target_compile_definitions(FileManager PRIVATE
     _WIN32_WINNT=0x0A00
     NTDDI_VERSION=0x0A000006
 )
+
+# app.rc embeds our explicit manifest. Disable the linker-generated default
+
+# manifest to avoid CVT1100 (duplicate RT_MANIFEST resource).
+if(MSVC)
+    target_link_options(FileManager PRIVATE /MANIFEST:NO)
+endif()
+
 target_link_libraries(FileManager PRIVATE shell32 ole32)
