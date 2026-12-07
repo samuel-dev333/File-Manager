@@ -2,6 +2,7 @@ package com.samuel.filemanager;
 
 import android.content.ContentResolver;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import androidx.documentfile.provider.DocumentFile;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -15,6 +16,8 @@ final class FileOperations {
             throws Exception {
         if (!destination.isDirectory() || !destination.canWrite())
             throw new IllegalStateException("A pasta de destino não permite gravação.");
+        if (source.isDirectory() && isSameOrInside(source, destination))
+            throw new IllegalArgumentException("Não é possível copiar uma pasta para dentro dela mesma.");
         String name = source.getName() == null ? "arquivo" : source.getName();
         if (source.isDirectory()) {
             DocumentFile newDirectory = destination.createDirectory(name);
@@ -36,9 +39,24 @@ final class FileOperations {
 
     static void move(DocumentFile source, DocumentFile destination, ContentResolver resolver)
             throws Exception {
+        DocumentFile parent = source.getParentFile();
+        if (parent != null && parent.getUri().equals(destination.getUri()))
+            throw new IllegalArgumentException("O item já está nesta pasta.");
         copy(source, destination, resolver);
         if (!source.delete())
             throw new IllegalStateException("A cópia foi criada, mas o original não pôde ser excluído.");
+    }
+
+    private static boolean isSameOrInside(DocumentFile source, DocumentFile destination) {
+        try {
+            String sourceId = DocumentsContract.getDocumentId(source.getUri());
+            String destinationId = DocumentsContract.getDocumentId(destination.getUri());
+            return destinationId.equals(sourceId) || destinationId.startsWith(sourceId + "/");
+        } catch (Exception ignored) {
+            String sourceUri = source.getUri().toString();
+            String destinationUri = destination.getUri().toString();
+            return destinationUri.equals(sourceUri) || destinationUri.startsWith(sourceUri + "%2F");
+        }
     }
 
     static void rename(DocumentFile source, String newName) {
