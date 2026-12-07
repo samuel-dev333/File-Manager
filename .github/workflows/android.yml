@@ -1,4 +1,4 @@
-name: Android Universal APK
+name: File Manager - Android APK + Windows ZIPs
 
 on:
   push:
@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  android-universal-apk:
+    name: Android Universal APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,10 +24,45 @@ jobs:
           gradle-version: "9.9.3"
       - name: Build the single universal APK
         run: gradle --no-daemon :app:assembleDebug
-      - name: Publish universal APK as a standalone file
+      - name: Publish universal APK
         uses: actions/upload-artifact@v7
         with:
           name: file-manager-universal-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           archive: false
+          if-no-files-found: error
+
+  windows-zips:
+    name: Windows ZIP (${{ matrix.name }})
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86
+            vs_arch: Win32
+            zip: windows-x86.zip
+          - name: x86_64
+            vs_arch: x64
+            zip: windows-x86_64.zip
+          - name: ARM64
+            vs_arch: ARM64
+            zip: windows-arm64.zip
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: cmake -S windows -B build -A ${{ matrix.vs_arch }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item build/Release/FileManager.exe package/
+          Compress-Archive -Path package/* -DestinationPath ${{ matrix.zip }} -Force
+      - name: Publish Windows ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: file-manager-${{ matrix.name }}
+          path: ${{ matrix.zip }}
           if-no-files-found: error
