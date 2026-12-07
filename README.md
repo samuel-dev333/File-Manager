@@ -109,4 +109,23 @@ A API prevê dois transportes com o mesmo contrato:
 - **Local (Android):** comunicação por IPC/serviço Android entre dois aplicativos instalados no mesmo dispositivo. O File Manager atua como provedor e o outro app como cliente; o usuário concede acesso e o provedor valida cada operação.
 - **Rede (HTTPS):** cliente chama o serviço hospedado e autenticado sem instalar o File Manager. Esse modo trabalha com arquivos enviados ao serviço ou já armazenados nele. Não pode acessar arquivos locais do telefone do cliente sem um agente local instalado.
 
-O arquivo OpenAPI é a especificação do contrato, não um servidor publicado. Para disponibilizar o modo de rede ainda é necessário implementar e hospedar o backend HTTPS, configurar domínio, armazenamento, autenticação e limites. Para o modo local ainda é necessário implementar o serviço IPC Android e as permissões de integração. Não se deve expor comandos SU/root pela rede; privilégios locais ficam limitados ao dispositivo, com autorização explícita.
+**Estado atual da implementação (primeira etapa):**
+- O transporte Android IPC agora possui um `ContentProvider` exportado em `com.samuel.filemanager.api.LocalApiProvider`.
+- Métodos disponíveis: `getCapabilities`, `listFiles` e `getFile`.
+- O cliente só pode listar ou consultar URIs de conteúdo para as quais já possui uma concessão de leitura SAF emitida pelo Android. O provedor valida a concessão do UID chamador antes de acessar o item.
+- Os identificadores devolvidos em `listFiles` são opacos (Base64 URL-safe) e podem ser enviados a `getFile`.
+- O IPC inicial é somente leitura. Cópia, movimentação, exclusão, criação/extração de arquivos compactados, fila de tarefas e escrita ainda não estão implementadas neste canal.
+- O IPC não disponibiliza SU, root ou Shizuku.
+
+Exemplo de chamada Android (Java), após o cliente obter sua própria URI de árvore por meio do seletor SAF e manter a concessão:
+```java
+Uri api = Uri.parse("content://com.samuel.filemanager.api");
+Bundle request = new Bundle();
+request.putString("uri", treeUri.toString());
+Bundle result = getContentResolver().call(
+    api, "listFiles", null, request
+);
+ArrayList<Bundle> items = result.getParcelableArrayList("items");
+```
+
+O arquivo OpenAPI descreve o contrato compartilhado, mas não significa que todos os endpoints estejam implementados. O transporte HTTPS continua **não hospedado e indisponível**: ainda seria necessário desenvolver o backend, autenticação, armazenamento, limites e hospedagem. Não há cobrança ou serviço externo necessário para testar o IPC local. Nunca se deve expor comandos SU/root pela rede.
