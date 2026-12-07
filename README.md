@@ -13,6 +13,16 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 - O catálogo informa a categoria de formatos sem visualizador próprio. Reconhecimento não equivale a decodificação, edição, execução ou compatibilidade total. Formatos proprietários, RAW, CAD, 3D, Office avançado e ROMs podem exigir módulos especializados ainda não integrados.
 - Pacotes executáveis, scripts, APKs, JARs e ROMs nunca são executados automaticamente pelo reconhecedor.
 
+### Toolchain estável do CI
+- Ubuntu: `ubuntu-latest` (imagem GA mais recente do GitHub Actions).
+- Windows: `windows-latest` (imagem GA mais recente do GitHub Actions).
+- Java de build: Eclipse Temurin 25 LTS; o bytecode-fonte Android continua configurado para Java 17 por compatibilidade do app.
+- Node.js: 26 LTS (a linha 27 está em Alpha e não é usada).
+- Gradle: 9.9.1; Android Gradle Plugin: 9.5.0.
+- Android SDK: API 36 / Build Tools 36.0.0 (API 36 permanece estável; não usar plataforma de preview).
+- Android NDK: r30 LTS. CMake permanece em 3.22.1, a versão já integrada e validada na configuração Android atual, para evitar introduzir incompatibilidade no build nativo sem teste.
+- O workflow usa `android-actions/setup-android@v4`; a versão anterior tentava instalar o pacote SDK legado `tools`, removido do repositório Android e causador direto da falha.
+
 ### Android
 - Navegação por pastas autorizadas com Storage Access Framework (SAF).
 - Opção de solicitar **Acesso a todos os arquivos** em Android 11 ou superior, usando a tela oficial de acesso especial do sistema.
