@@ -25,6 +25,8 @@ import java.util.zip.ZipInputStream;
 
 public final class FileViewerActivity extends Activity {
     private MediaPlayer audioPlayer;
+    private boolean audioPrepared = false;
+    private boolean audioPlayRequested = false;
     private VideoView videoView;
     private ParcelFileDescriptor pdfDescriptor;
     private PdfRenderer pdfRenderer;
@@ -69,17 +71,24 @@ public final class FileViewerActivity extends Activity {
                 audioPlayer.setDataSource(this, uri);
                 Button play = new Button(this); play.setText("Reproduzir áudio");
                 play.setOnClickListener(v -> {
-                    if (audioPlayer != null) {
-                        try {
-                            if (!audioPlayer.isPlaying()) audioPlayer.start();
-                        } catch (IllegalStateException ignored) {}
+                    audioPlayRequested = true;
+                    if (audioPlayer != null && audioPrepared && !audioPlayer.isPlaying()) {
+                        try { audioPlayer.start(); } catch (IllegalStateException ignored) {}
                     }
                 });
                 Button pause = new Button(this); pause.setText("Pausar");
                 pause.setOnClickListener(v -> {
-                    if (audioPlayer != null && audioPlayer.isPlaying()) audioPlayer.pause();
+                    audioPlayRequested = false;
+                    if (audioPlayer != null && audioPrepared && audioPlayer.isPlaying()) audioPlayer.pause();
                 });
-                audioPlayer.setOnPreparedListener(mp -> {});
+                audioPlayer.setOnPreparedListener(mp -> {
+                    audioPrepared = true;
+                    if (audioPlayRequested) mp.start();
+                });
+                audioPlayer.setOnErrorListener((mp, what, extra) -> {
+                    audioPrepared = false;
+                    return false;
+                });
                 audioPlayer.prepareAsync();
                 root.addView(play); root.addView(pause);
                 TextView note = new TextView(this);
@@ -232,11 +241,18 @@ public final class FileViewerActivity extends Activity {
         if (n.endsWith(".gif")) return "image/gif";
         if (n.endsWith(".webp")) return "image/webp";
         if (n.endsWith(".bmp")) return "image/bmp";
+        if (n.endsWith(".tif") || n.endsWith(".tiff")) return "image/tiff";
         if (n.endsWith(".mp3")) return "audio/mpeg";
         if (n.endsWith(".wav")) return "audio/wav";
         if (n.endsWith(".ogg") || n.endsWith(".opus")) return "audio/ogg";
+        if (n.endsWith(".flac")) return "audio/flac";
+        if (n.endsWith(".aac")) return "audio/aac";
+        if (n.endsWith(".m4a")) return "audio/mp4";
         if (n.endsWith(".mp4") || n.endsWith(".m4v")) return "video/mp4";
         if (n.endsWith(".webm")) return "video/webm";
+        if (n.endsWith(".3gp")) return "video/3gpp";
+        if (n.endsWith(".avi")) return "video/avi";
+        if (n.endsWith(".mov")) return "video/quicktime";
         if (n.endsWith(".mkv")) return "video/x-matroska";
         if (n.endsWith(".pdf")) return "application/pdf";
         return null;
