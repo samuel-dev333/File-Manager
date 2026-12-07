@@ -8,7 +8,7 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 - Sui/Shizuku: detecção do serviço e solicitação de autorização pela API oficial.
 - SU/root: verificação simples, somente após ação explícita do usuário.
 - Windows: janela nativa inicial para escolher e listar pastas.
-- Android: quatro APKs por ABI e um APK universal.
+- Android: quatro APKs por ABI e um APK universal, gerados como builds debug instaláveis.
 - Windows: automação para empacotar ZIPs separados por arquitetura.
 
 ## APKs Android
@@ -21,7 +21,7 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 | Emulador x86_64 | x86_64 |
 | Universal | As quatro ABIs acima |
 
-Os APKs são arquivos .apk individuais e não ficam dentro de ZIP.
+Os APKs são arquivos .apk individuais e não ficam dentro de ZIP. A primeira distribuição da CI usa assinatura de depuração para testes; antes de uma versão pública, será necessário configurar uma chave de assinatura de release.
 
 ## ZIPs Windows
 
@@ -36,7 +36,7 @@ A automação tenta gerar ZIPs separados para x86, x86_64, ARM32 e ARM64. A disp
 
 ## Build Android
 
-Requer JDK 17 e Gradle 9.9.3:
+Requer JDK 17 e Gradle 9.9.3. A CI publica os APKs debug individuais:
 
     gradle --no-daemon :app:assembleRelease
 
