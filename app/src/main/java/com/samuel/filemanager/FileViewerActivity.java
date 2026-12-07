@@ -18,6 +18,10 @@ import android.widget.VideoView;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public final class FileViewerActivity extends Activity {
     private MediaPlayer audioPlayer;
@@ -89,6 +93,26 @@ public final class FileViewerActivity extends Activity {
                 next.setOnClickListener(v -> showPdfPage(root,
                         Math.min(pdfPage + 1, pdfRenderer.getPageCount() - 1)));
                 root.addView(next);
+            } else if (lower.endsWith(".zip")) {
+                TextView archiveInfo = new TextView(this);
+                StringBuilder entries = new StringBuilder("Conteúdo do ZIP:\n");
+                try (ZipInputStream zip = new ZipInputStream(getContentResolver().openInputStream(uri))) {
+                    ZipEntry entry;
+                    int count = 0;
+                    while ((entry = zip.getNextEntry()) != null && count++ < 10000) {
+                        entries.append(entry.isDirectory() ? "[PASTA] " : "[ARQUIVO] ")
+                                .append(entry.getName()).append('\n');
+                        zip.closeEntry();
+                    }
+                }
+                archiveInfo.setText(entries.toString());
+                ScrollView archiveScroll = new ScrollView(this);
+                archiveScroll.addView(archiveInfo);
+                root.addView(archiveScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+                Button extract = new Button(this);
+                extract.setText("Extrair ZIP para armazenamento temporário do app");
+                extract.setOnClickListener(v -> extractZip(uri));
+                root.addView(extract);
             } else if (isText(mime, lower)) {
                 TextView content = new TextView(this);
                 try (InputStream in = getContentResolver().openInputStream(uri);
@@ -128,6 +152,48 @@ public final class FileViewerActivity extends Activity {
             root.addView(image, 1, new LinearLayout.LayoutParams(-1, 0, 1f));
             pdfPage = index;
         } catch (Exception ignored) {}
+    }
+
+    private void extractZip(Uri uri) {
+        try {
+            File destination = new File(getCacheDir(), "extracted_" + System.currentTimeMillis());
+            if (!destination.mkdirs()) throw new IllegalStateException("Não foi possível criar a pasta temporária.");
+            long totalBytes = 0;
+            int entries = 0;
+            try (ZipInputStream zip = new ZipInputStream(getContentResolver().openInputStream(uri))) {
+                ZipEntry entry;
+                while ((entry = zip.getNextEntry()) != null) {
+                    if (++entries > 10000) throw new IllegalStateException("Limite de arquivos excedido.");
+                    File output = new File(destination, entry.getName());
+                    String rootPath = destination.getCanonicalPath() + File.separator;
+                    if (!output.getCanonicalPath().startsWith(rootPath))
+                        throw new SecurityException("Caminho inválido dentro do ZIP.");
+                    if (entry.isDirectory()) {
+                        output.mkdirs();
+                    } else {
+                        File parent = output.getParentFile();
+                        if (parent != null) parent.mkdirs();
+                        try (FileOutputStream out = new FileOutputStream(output)) {
+                            byte[] buffer = new byte[8192];
+                            int read;
+                            while ((read = zip.read(buffer)) != -1) {
+                                totalBytes += read;
+                                if (totalBytes > 512L * 1024L * 1024L)
+                                    throw new IllegalStateException("Limite de extração temporária de 512 MB excedido.");
+                                out.write(buffer, 0, read);
+                            }
+                        }
+                    }
+                    zip.closeEntry();
+                }
+            }
+            new android.app.AlertDialog.Builder(this).setTitle("Extração concluída")
+                    .setMessage("Arquivos extraídos para a pasta temporária privada do File Manager.")
+                    .setPositiveButton("OK", null).show();
+        } catch (Exception e) {
+            new android.app.AlertDialog.Builder(this).setTitle("Falha ao extrair ZIP")
+                    .setMessage(e.getMessage()).setPositiveButton("OK", null).show();
+        }
     }
 
     private boolean isText(String mime, String name) {
