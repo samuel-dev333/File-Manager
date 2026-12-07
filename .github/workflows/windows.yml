@@ -1,0 +1,44 @@
+name: Windows ZIPs
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86
+            vs_arch: Win32
+            zip: windows-x86.zip
+          - name: x86_64
+            vs_arch: x64
+            zip: windows-x86_64.zip
+          - name: ARM32
+            vs_arch: ARM
+            zip: windows-arm32.zip
+          - name: ARM64
+            vs_arch: ARM64
+            zip: windows-arm64.zip
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S windows -B build -A ${{ matrix.vs_arch }} -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item build/Release/FileManager.exe package/
+          Compress-Archive -Path package/* -DestinationPath ${{ matrix.zip }} -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: file-manager-${{ matrix.name }}
+          path: ${{ matrix.zip }}
+          if-no-files-found: error
