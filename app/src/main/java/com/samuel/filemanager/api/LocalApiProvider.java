@@ -3,6 +3,7 @@ package com.samuel.filemanager.api;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.pm.PackageManager;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
@@ -65,7 +66,7 @@ public final class LocalApiProvider extends ContentProvider {
     private Bundle listFiles(String value) {
         Uri uri = parseUri(value);
         if (uri == null || !DocumentsContract.isTreeUri(uri)
-                || !hasGrant(uri, PackageManager.PERMISSION_GRANTED)) {
+                || !hasGrant(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)) {
             return error("permission_denied", "É necessária uma autorização SAF de leitura para esta pasta.");
         }
         DocumentFile directory = DocumentFile.fromTreeUri(getContext(), uri);
@@ -98,7 +99,7 @@ public final class LocalApiProvider extends ContentProvider {
 
     private Bundle metadata(DocumentFile file) {
         Bundle item = new Bundle();
-        item.putString(KEY_ID, file.getUri().toString());
+        item.putString(KEY_ID, android.util.Base64.encodeToString(file.getUri().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING));
         item.putString(KEY_NAME, file.getName() == null ? "" : file.getName());
         item.putString(KEY_KIND, file.isDirectory() ? "directory" : "file");
         String mime = file.getType();
@@ -118,7 +119,8 @@ public final class LocalApiProvider extends ContentProvider {
     private Uri parseUri(String value) {
         if (value == null || value.length() > 8192) return null;
         try {
-            Uri uri = Uri.parse(value);
+            byte[] decoded = android.util.Base64.decode(value, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
+            Uri uri = Uri.parse(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
             return "content".equals(uri.getScheme()) ? uri : null;
         } catch (RuntimeException ignored) {
             return null;
