@@ -9,7 +9,7 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 - SU/root: verificação simples, somente após ação explícita do usuário.
 - Windows: janela nativa inicial para escolher e listar pastas.
 - Android: um único APK universal com suporte às quatro ABIs configuradas.
-- Windows: automação para empacotar ZIPs separados por arquitetura.
+- CI: um único workflow do GitHub Actions reúne o build Android e os builds Windows.
 
 ## Requisitos mínimos e compatibilidade
 
@@ -23,8 +23,9 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 ### Windows
 
 - **Mínimo: Windows 10 versão 1809 (build 17763) ou posterior.**
-- O executável Win32 declara a compatibilidade com Windows 10 e usa como baseline de APIs o Windows 10 1809.
-- Os pacotes ZIP permanecem separados por arquitetura: x86, x86_64, ARM32 e ARM64. A compilação ARM32 depende de suporte real do toolchain/runner; se o alvo não estiver disponível, o job correspondente falhará em vez de publicar um pacote incorreto.
+- O executável Win32 declara compatibilidade com Windows 10 e usa como baseline de APIs o Windows 10 1809.
+- O workflow gera ZIPs separados para x86, x86_64 e ARM64.
+- ARM32 foi temporariamente retirado da matriz de CI porque o Windows SDK 10.0.26100 instalado no runner GitHub não oferece suporte à compilação ARM de 32 bits (erro MSB8087). Isso não altera o mínimo de Windows suportado pelo aplicativo.
 - O projeto Windows é C++/Win32. A restrição do Multrix que exclui ARM32 decorre do alvo desktop .NET 10 daquele projeto; ela não é automaticamente uma limitação do executável nativo C++ deste repositório.
 
 ### Política de evolução do Windows
@@ -40,19 +41,30 @@ O File Manager adota a política de compatibilidade documentada no README do rep
 
 A regra continua para gerações futuras: após o lançamento oficial do Windows N, o mínimo planejado passa a ser Windows N−1. Isso é uma regra condicional de planejamento, não uma afirmação de que versões futuras já foram lançadas. Cada mudança exige revisão de APIs, toolchain, CI e testes de compatibilidade. O mínimo atual permanece Windows 10 versão 1809 até uma atualização deliberada.
 
+## GitHub Actions
+
+Um único workflow, **File Manager - Android APK + Windows ZIPs**, executa os dois ambientes em jobs separados na mesma execução:
+
+- `file-manager-universal-apk`: APK universal Android, publicado como arquivo APK individual.
+- `file-manager-x86`: ZIP Windows x86.
+- `file-manager-x86_64`: ZIP Windows x86_64.
+- `file-manager-ARM64`: ZIP Windows ARM64.
+
+Os artefatos são publicados separadamente na mesma execução do Actions; o APK não é colocado dentro de ZIP.
+
 ## Build Android
 
 Requer JDK 17 e Gradle 9.9.3:
 
     gradle --no-daemon :app:assembleDebug
 
-A saída esperada é um único APK: `app/build/outputs/apk/debug/app-debug.apk`. A CI publica esse arquivo individualmente, sem colocá-lo dentro de ZIP. A assinatura atual é de depuração e serve para testes; uma distribuição pública exigirá uma chave de assinatura de release protegida.
+A saída esperada é um único APK: `app/build/outputs/apk/debug/app-debug.apk`. A assinatura atual é de depuração e serve para testes; uma distribuição pública exigirá uma chave de assinatura de release protegida.
 
 ## Build Windows
 
 Requer Visual Studio C++ Build Tools e CMake:
 
-    cmake -S windows -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+    cmake -S windows -B build -A x64
     cmake --build build --config Release
 
 A configuração declara Windows 10 1809 como baseline. Os ZIPs de cada arquitetura são produzidos separadamente.
