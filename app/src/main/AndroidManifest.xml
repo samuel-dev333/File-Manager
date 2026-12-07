@@ -23,6 +23,12 @@
             android:enabled="true"
             android:exported="true"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <provider
+            android:name=".api.LocalApiProvider"
+            android:authorities="${applicationId}.api"
+            android:enabled="true"
+            android:exported="true"
+            android:grantUriPermissions="false" />
         <activity android:name=".FileViewerActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
