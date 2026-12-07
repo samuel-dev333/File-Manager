@@ -90,7 +90,7 @@ public final class LocalApiProvider extends ContentProvider {
 
     private Bundle getFile(String value) {
         Uri uri = parseUri(value);
-        if (uri == null || !hasGrant(uri, PackageManager.PERMISSION_GRANTED)) {
+        if (uri == null || !hasGrant(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)) {
             return error("permission_denied", "É necessária uma autorização SAF de leitura para este item.");
         }
         try {
@@ -131,6 +131,8 @@ public final class LocalApiProvider extends ContentProvider {
     private Uri parseUri(String value) {
         if (value == null || value.length() > 8192) return null;
         try {
+            Uri direct = Uri.parse(value);
+            if ("content".equals(direct.getScheme())) return direct;
             byte[] decoded = android.util.Base64.decode(value, android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP | android.util.Base64.NO_PADDING);
             Uri uri = Uri.parse(new String(decoded, java.nio.charset.StandardCharsets.UTF_8));
             return "content".equals(uri.getScheme()) ? uri : null;
