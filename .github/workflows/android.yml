@@ -1,11 +1,14 @@
-name: Android APKs
+name: Android Universal APK
+
 on:
   push:
     branches: [main, "feature/**"]
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,30 +21,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.9.3"
-      - name: Build installable debug APK variants
+      - name: Build the single universal APK
         run: gradle --no-daemon :app:assembleDebug
-      - name: Publish ARM32 APK
+      - name: Publish universal APK as a standalone file
         uses: actions/upload-artifact@v7
         with:
-          path: app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+          name: file-manager-universal-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           archive: false
-      - name: Publish ARM64 APK
-        uses: actions/upload-artifact@v7
-        with:
-          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
-          archive: false
-      - name: Publish x86 APK
-        uses: actions/upload-artifact@v7
-        with:
-          path: app/build/outputs/apk/debug/app-x86-debug.apk
-          archive: false
-      - name: Publish x86_64 APK
-        uses: actions/upload-artifact@v7
-        with:
-          path: app/build/outputs/apk/debug/app-x86_64-debug.apk
-          archive: false
-      - name: Publish universal APK
-        uses: actions/upload-artifact@v7
-        with:
-          path: app/build/outputs/apk/debug/app-universal-debug.apk
-          archive: false
+          if-no-files-found: error
