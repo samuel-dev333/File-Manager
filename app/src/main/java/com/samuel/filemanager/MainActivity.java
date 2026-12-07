@@ -88,7 +88,7 @@ public final class MainActivity extends Activity {
 
     private void requestAllFilesAccess() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (StorageAccess.hasAllFilesAccess()) {
+            if (StorageAccess.hasAllFilesAccess(this)) {
                 DocumentFile root = DocumentFile.fromFile(Environment.getExternalStorageDirectory());
                 showFolder(root);
                 status.setText("Acesso amplo já está autorizado.");
