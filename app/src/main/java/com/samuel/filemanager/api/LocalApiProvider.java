@@ -69,17 +69,23 @@ public final class LocalApiProvider extends ContentProvider {
                 || !hasGrant(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)) {
             return error("permission_denied", "É necessária uma autorização SAF de leitura para esta pasta.");
         }
-        DocumentFile directory = DocumentFile.fromTreeUri(getContext(), uri);
-        if (directory == null || !directory.isDirectory()) {
-            return error("not_a_directory", "A URI autorizada não representa uma pasta.");
+        try {
+            DocumentFile directory = DocumentFile.fromTreeUri(getContext(), uri);
+            if (directory == null || !directory.isDirectory()) {
+                return error("not_a_directory", "A URI autorizada não representa uma pasta.");
+            }
+            ArrayList<Bundle> items = new ArrayList<>();
+            for (DocumentFile child : directory.listFiles()) {
+                items.add(metadata(child));
+            }
+            Bundle result = new Bundle();
+            result.putParcelableArrayList(KEY_ITEMS, items);
+            return result;
+        } catch (SecurityException e) {
+            return error("permission_denied", "O provedor SAF recusou o acesso a esta pasta.");
+        } catch (RuntimeException e) {
+            return error("provider_error", "Não foi possível consultar esta pasta.");
         }
-        ArrayList<Bundle> items = new ArrayList<>();
-        for (DocumentFile child : directory.listFiles()) {
-            items.add(metadata(child));
-        }
-        Bundle result = new Bundle();
-        result.putParcelableArrayList(KEY_ITEMS, items);
-        return result;
     }
 
     private Bundle getFile(String value) {
@@ -87,14 +93,20 @@ public final class LocalApiProvider extends ContentProvider {
         if (uri == null || !hasGrant(uri, PackageManager.PERMISSION_GRANTED)) {
             return error("permission_denied", "É necessária uma autorização SAF de leitura para este item.");
         }
-        DocumentFile file = DocumentFile.fromSingleUri(getContext(), uri);
-        if (file == null || !file.exists()) {
-            file = DocumentFile.fromTreeUri(getContext(), uri);
+        try {
+            DocumentFile file = DocumentFile.fromSingleUri(getContext(), uri);
+            if (file == null || !file.exists()) {
+                file = DocumentFile.fromTreeUri(getContext(), uri);
+            }
+            if (file == null || !file.exists()) return error("not_found", "Item não encontrado.");
+            Bundle result = new Bundle();
+            result.putParcelable(KEY_ITEM, metadata(file));
+            return result;
+        } catch (SecurityException e) {
+            return error("permission_denied", "O provedor SAF recusou o acesso a este item.");
+        } catch (RuntimeException e) {
+            return error("provider_error", "Não foi possível consultar este item.");
         }
-        if (file == null || !file.exists()) return error("not_found", "Item não encontrado.");
-        Bundle result = new Bundle();
-        result.putParcelable(KEY_ITEM, metadata(file));
-        return result;
     }
 
     private Bundle metadata(DocumentFile file) {
