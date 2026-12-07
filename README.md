@@ -4,6 +4,15 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 
 ## Versão 1.0.1 — implementação em desenvolvimento
 
+### Reconhecimento de formatos e ferramentas internas
+- Catálogo local por extensão e categoria: imagens/fotografia RAW, vetores/design, 3D/CAD, áudio, vídeo, legendas, Minecraft/mods, ROMs, Windows, Linux/Android, programação/web, documentos/e-books, dados científicos, compactados e imagens de máquinas virtuais.
+- Extensões de Minecraft reconhecidas incluem `.jar`, `.mcpack`, `.mcpakc` (alias tolerado), `.mcaddon`, `.mcworld`, `.mctemplate`, `.mcstructure`, `.mcfunction` e `.mcmeta`.
+- Arquivos ZIP de pacotes como JAR, MCPACK, MCADDON e MCWORLD podem ser inspecionados e extraídos pelo mecanismo de arquivos compactados; isso não executa mods nem instala conteúdo automaticamente.
+- Reprodutor interno de áudio/vídeo usa os codecs disponibilizados pelo Android. A compatibilidade real depende do codec, perfil e dispositivo.
+- Editor interno básico permite alterar e salvar texto simples nos formatos legíveis suportados, se o provedor de armazenamento conceder escrita.
+- O catálogo informa a categoria de formatos sem visualizador próprio. Reconhecimento não equivale a decodificação, edição, execução ou compatibilidade total. Formatos proprietários, RAW, CAD, 3D, Office avançado e ROMs podem exigir módulos especializados ainda não integrados.
+- Pacotes executáveis, scripts, APKs, JARs e ROMs nunca são executados automaticamente pelo reconhecedor.
+
 ### Android
 - Navegação por pastas autorizadas com Storage Access Framework (SAF).
 - Opção de solicitar **Acesso a todos os arquivos** em Android 11 ou superior, usando a tela oficial de acesso especial do sistema.
