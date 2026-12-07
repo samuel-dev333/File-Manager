@@ -13,6 +13,7 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 - Leitura e extração de ZIP, 7Z, TAR, TGZ, TAR.GZ, TAR.BZ2, TBZ2, TAR.XZ e TXZ, por Apache Commons Compress. A extração usa cache privado, valida caminhos e aplica limites de arquivos e bytes.
 - Sui/Shizuku: detecção do serviço e solicitação de autorização pela API oficial.
 - Permissões declaradas para impedir suspensão durante tarefas que precisem manter a CPU ativa (`WAKE_LOCK`) e permitir serviços em primeiro plano (`FOREGROUND_SERVICE`); não mantêm o telefone acordado continuamente.
+- Atalho para as configurações Android de instalação de apps desconhecidos (`REQUEST_INSTALL_PACKAGES`): o usuário decide manualmente se autoriza este app a iniciar instalações; o app não instala APKs silenciosamente. A distribuição pela Google Play está sujeita à política específica dessa permissão.
 - SU/root: verificação simples, somente após ação explícita do usuário.
 
 ### Windows
