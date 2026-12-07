@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: file-manager-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-universal-apk:
     name: Android Universal APK
