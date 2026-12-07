@@ -16,20 +16,20 @@ import com.samuel.filemanager.access.ShizukuAccess;
 public final class MainActivity extends Activity {
     private static final int REQUEST_FOLDER = 1001;
     private TextView status;
-    private TextView listing;
+    private LinearLayout listing;
     private final ShizukuAccess shizuku = new ShizukuAccess();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(28, 28, 28, 28);
+        page.setPadding(24, 24, 24, 24);
         TextView title = new TextView(this);
         title.setText("File Manager");
         title.setTextSize(26);
         page.addView(title);
         status = new TextView(this);
-        status.setText("Pronto. Escolha uma pasta para começar.");
+        status.setText("Escolha uma pasta para explorar e abrir arquivos.");
         page.addView(status);
         Button open = new Button(this);
         open.setText("Abrir pasta");
@@ -43,7 +43,8 @@ public final class MainActivity extends Activity {
         root.setText("Verificar SU (root)");
         root.setOnClickListener(v -> checkRoot());
         page.addView(root);
-        listing = new TextView(this);
+        listing = new LinearLayout(this);
+        listing.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(listing);
         page.addView(scroll, new LinearLayout.LayoutParams(
@@ -72,15 +73,34 @@ public final class MainActivity extends Activity {
             status.setText("Não foi possível abrir esta pasta.");
             return;
         }
-        StringBuilder text = new StringBuilder("Conteúdo de ")
-                .append(folder.getName()).append(":\n\n");
+        showFolder(folder);
+        status.setText("Pasta aberta. Toque em um arquivo para visualizar.");
+    }
+
+    private void showFolder(DocumentFile folder) {
+        listing.removeAllViews();
+        TextView heading = new TextView(this);
+        heading.setText("Conteúdo de " + folder.getName());
+        heading.setTextSize(18);
+        listing.addView(heading);
         for (DocumentFile item : folder.listFiles()) {
-            text.append(item.isDirectory() ? "[PASTA] " : "[ARQUIVO] ")
-                    .append(item.getName() == null ? "(sem nome)" : item.getName())
-                    .append('\n');
+            Button entry = new Button(this);
+            String name = item.getName() == null ? "(sem nome)" : item.getName();
+            entry.setText((item.isDirectory() ? "📁  " : "📄  ") + name);
+            entry.setOnClickListener(v -> {
+                if (item.isDirectory()) {
+                    showFolder(item);
+                    status.setText("Pasta: " + name);
+                } else {
+                    Intent view = new Intent(this, FileViewerActivity.class);
+                    view.setDataAndType(item.getUri(), getContentResolver().getType(item.getUri()));
+                    view.putExtra("display_name", name);
+                    view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(view);
+                }
+            });
+            listing.addView(entry);
         }
-        listing.setText(text.toString());
-        status.setText("Pasta aberta pelo seletor seguro do Android.");
     }
 
     private void checkShizuku() {
