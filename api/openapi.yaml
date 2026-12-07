@@ -1,0 +1,218 @@
+openapi: 3.1.0
+info:
+  title: File Manager Unified API
+  version: 1.0.0
+  description: >
+    Uma API externa única para operações de arquivos. O mesmo contrato pode
+    ser transportado por IPC local quando o File Manager está instalado no
+    Android, ou por HTTPS quando o cliente usa o serviço hospedado sem instalar
+    o aplicativo. O modo remoto opera apenas sobre arquivos enviados ou
+    armazenados no serviço remoto; ele não acessa o armazenamento do telefone
+    de um usuário que não tenha o File Manager instalado.
+servers:
+  - url: https://api.example.invalid/v1
+    description: Endereço de hospedagem a configurar antes da publicação.
+tags:
+  - name: Files
+  - name: Archives
+  - name: Jobs
+  - name: Capabilities
+security:
+  - bearerAuth: []
+paths:
+  /capabilities:
+    get:
+      tags: [Capabilities]
+      summary: Lista funções disponíveis para este cliente e modo de execução
+      operationId: getCapabilities
+      responses:
+        '200':
+          description: Capacidades e limitações efetivas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transport:
+                    type: string
+                    enum: [android-ipc, https]
+                  operations:
+                    type: array
+                    items:
+                      type: string
+                  archiveFormats:
+                    type: array
+                    items:
+                      type: string
+                  privilege:
+                    type: string
+                    enum: [none, user-granted, shizuku, root]
+  /files:
+    get:
+      tags: [Files]
+      summary: Lista itens de um diretório autorizado ou de um espaço remoto
+      operationId: listFiles
+      parameters:
+        - in: query
+          name: parentId
+          schema: { type: string }
+          description: Identificador opaco do diretório; não é um caminho arbitrário.
+      responses:
+        '200':
+          description: Itens do diretório
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/FileEntry' }
+        '403': { description: Acesso não autorizado }
+  /files/{fileId}:
+    get:
+      tags: [Files]
+      summary: Obtém metadados de um item
+      operationId: getFile
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+      responses:
+        '200':
+          description: Metadados
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileEntry' }
+        '404': { description: Item não encontrado }
+    delete:
+      tags: [Files]
+      summary: Exclui um item após autorização e confirmação do cliente
+      operationId: deleteFile
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+      responses:
+        '202': { description: Exclusão agendada }
+        '403': { description: Acesso não autorizado }
+  /files/{fileId}/copy:
+    post:
+      tags: [Files]
+      summary: Copia um item para um diretório autorizado
+      operationId: copyFile
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destinationId]
+              properties:
+                destinationId: { type: string }
+                conflictPolicy:
+                  type: string
+                  enum: [fail, rename]
+                  default: fail
+      responses:
+        '202': { description: Cópia agendada }
+  /files/{fileId}/move:
+    post:
+      tags: [Files]
+      summary: Move um item entre diretórios autorizados
+      operationId: moveFile
+      parameters:
+        - $ref: '#/components/parameters/FileId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destinationId]
+              properties:
+                destinationId: { type: string }
+                conflictPolicy:
+                  type: string
+                  enum: [fail, rename]
+                  default: fail
+      responses:
+        '202': { description: Movimentação agendada }
+  /archives:
+    post:
+      tags: [Archives]
+      summary: Cria ou extrai um arquivo compactado
+      operationId: processArchive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operation, sourceId, format]
+              properties:
+                operation:
+                  type: string
+                  enum: [create, extract, list]
+                sourceId: { type: string }
+                destinationId: { type: string }
+                format:
+                  type: string
+                  enum: [zip, 7z, tar, tar.gz, tar.bz2, tar.xz]
+      responses:
+        '202': { description: Tarefa de compactação agendada }
+        '400': { description: Formato ou parâmetros não suportados }
+  /jobs/{jobId}:
+    get:
+      tags: [Jobs]
+      summary: Consulta o estado de uma operação demorada
+      operationId: getJob
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Estado da tarefa
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [queued, running, succeeded, failed, cancelled]
+                  progress:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+                  message: { type: string }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  parameters:
+    FileId:
+      in: path
+      name: fileId
+      required: true
+      schema: { type: string }
+  schemas:
+    FileEntry:
+      type: object
+      required: [id, name, kind]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind:
+          type: string
+          enum: [file, directory]
+        mimeType: { type: string }
+        sizeBytes:
+          type: integer
+          minimum: 0
+        modifiedAt:
+          type: string
+          format: date-time

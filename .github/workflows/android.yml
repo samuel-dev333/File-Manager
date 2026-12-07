@@ -1,0 +1,89 @@
+name: File Manager - Android APK + Windows ZIPs
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: file-manager-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-universal-apk:
+    name: Android Universal APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Configure Android SDK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "platform-tools" "platforms;android-36" "ndk;28.2.13676358" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.3"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Verify project configuration
+        run: node tools/verify-project-config.mjs
+      - name: Build the single universal APK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify native libraries for every ABI
+        run: python3 tools/verify_apk_native_libs.py app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish universal APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: file-manager-universal-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          archive: false
+          if-no-files-found: error
+
+  windows-zips:
+    name: Windows ZIP (${{ matrix.name }})
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86
+            vs_arch: Win32
+            zip: windows-x86.zip
+          - name: x86_64
+            vs_arch: x64
+            zip: windows-x86_64.zip
+          - name: ARM64
+            vs_arch: ARM64
+            zip: windows-arm64.zip
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: cmake -S windows -B build -A ${{ matrix.vs_arch }}
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item build/Release/FileManager.exe package/
+          Compress-Archive -Path package/* -DestinationPath ${{ matrix.zip }} -Force
+      - name: Publish Windows ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: file-manager-${{ matrix.name }}
+          path: ${{ matrix.zip }}
+          if-no-files-found: error
