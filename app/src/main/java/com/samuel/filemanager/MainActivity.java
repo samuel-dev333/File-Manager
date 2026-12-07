@@ -1,22 +1,33 @@
 package com.samuel.filemanager;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.documentfile.provider.DocumentFile;
 import com.samuel.filemanager.access.RootAccess;
 import com.samuel.filemanager.access.ShizukuAccess;
+import com.samuel.filemanager.access.StorageAccess;
 
 public final class MainActivity extends Activity {
     private static final int REQUEST_FOLDER = 1001;
+    private static final int REQUEST_DESTINATION = 1002;
+    private static final int REQUEST_LEGACY_STORAGE = 1003;
     private TextView status;
     private LinearLayout listing;
+    private DocumentFile currentFolder;
+    private DocumentFile pendingItem;
+    private String pendingOperation;
+    private boolean showRootAfterPermission;
     private final ShizukuAccess shizuku = new ShizukuAccess();
 
     @Override protected void onCreate(Bundle state) {
@@ -29,12 +40,24 @@ public final class MainActivity extends Activity {
         title.setTextSize(26);
         page.addView(title);
         status = new TextView(this);
-        status.setText("Escolha uma pasta para explorar e abrir arquivos.");
+        status.setText("Escolha uma pasta ou conceda acesso amplo ao armazenamento.");
         page.addView(status);
+
         Button open = new Button(this);
-        open.setText("Abrir pasta");
+        open.setText("Abrir pasta (seletor Android)");
         open.setOnClickListener(v -> openFolderPicker());
         page.addView(open);
+
+        Button storage = new Button(this);
+        storage.setText("Autorizar armazenamento completo");
+        storage.setOnClickListener(v -> requestAllFilesAccess());
+        page.addView(storage);
+
+        Button newFolder = new Button(this);
+        newFolder.setText("Nova pasta nesta localização");
+        newFolder.setOnClickListener(v -> createFolder());
+        page.addView(newFolder);
+
         Button sui = new Button(this);
         sui.setText("Verificar Sui / Shizuku");
         sui.setOnClickListener(v -> checkShizuku());
@@ -43,6 +66,7 @@ public final class MainActivity extends Activity {
         root.setText("Verificar SU (root)");
         root.setOnClickListener(v -> checkRoot());
         page.addView(root);
+
         listing = new LinearLayout(this);
         listing.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(this);
@@ -50,6 +74,53 @@ public final class MainActivity extends Activity {
         page.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(page);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (showRootAfterPermission && StorageAccess.hasAllFilesAccess()) {
+            showRootAfterPermission = false;
+            DocumentFile root = DocumentFile.fromFile(Environment.getExternalStorageDirectory());
+            showFolder(root);
+            status.setText("Acesso amplo autorizado. Algumas pastas protegidas pelo Android continuam restritas.");
+        }
+    }
+
+    private void requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (StorageAccess.hasAllFilesAccess()) {
+                DocumentFile root = DocumentFile.fromFile(Environment.getExternalStorageDirectory());
+                showFolder(root);
+                status.setText("Acesso amplo já está autorizado.");
+                return;
+            }
+            Intent settings = StorageAccess.allFilesAccessIntent(this);
+            if (settings != null) {
+                showRootAfterPermission = true;
+                try {
+                    startActivity(settings);
+                } catch (Exception e) {
+                    status.setText("Não foi possível abrir as configurações de acesso especial.");
+                }
+            }
+        } else {
+            requestPermissions(new String[] {
+                    "android.permission.READ_EXTERNAL_STORAGE",
+                    "android.permission.WRITE_EXTERNAL_STORAGE"
+            }, REQUEST_LEGACY_STORAGE);
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == REQUEST_LEGACY_STORAGE) {
+            if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                showFolder(DocumentFile.fromFile(Environment.getExternalStorageDirectory()));
+                status.setText("Permissão de armazenamento concedida.");
+            } else {
+                status.setText("Permissão não concedida. Use o seletor Android para escolher uma pasta.");
+            }
+        }
     }
 
     private void openFolderPicker() {
@@ -60,24 +131,56 @@ public final class MainActivity extends Activity {
         startActivityForResult(intent, REQUEST_FOLDER);
     }
 
+    private void chooseDestination() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, REQUEST_DESTINATION);
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_FOLDER || resultCode != RESULT_OK || data == null) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
-        if (uri == null) return;
         int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        getContentResolver().takePersistableUriPermission(uri, flags);
-        DocumentFile folder = DocumentFile.fromTreeUri(this, uri);
-        if (folder == null || !folder.isDirectory()) {
-            status.setText("Não foi possível abrir esta pasta.");
-            return;
+        if (requestCode == REQUEST_FOLDER) {
+            getContentResolver().takePersistableUriPermission(uri, flags);
+            DocumentFile folder = DocumentFile.fromTreeUri(this, uri);
+            if (folder == null || !folder.isDirectory()) {
+                status.setText("Não foi possível abrir esta pasta.");
+                return;
+            }
+            showFolder(folder);
+            status.setText("Pasta aberta. Toque para abrir; pressione e segure para gerenciar.");
+        } else if (requestCode == REQUEST_DESTINATION && pendingItem != null) {
+            getContentResolver().takePersistableUriPermission(uri, flags);
+            DocumentFile destination = DocumentFile.fromTreeUri(this, uri);
+            if (destination == null || !destination.isDirectory()) {
+                status.setText("Destino inválido.");
+                return;
+            }
+            try {
+                if ("copy".equals(pendingOperation)) {
+                    FileOperations.copy(pendingItem, destination, getContentResolver());
+                    status.setText("Cópia concluída.");
+                } else if ("move".equals(pendingOperation)) {
+                    FileOperations.move(pendingItem, destination, getContentResolver());
+                    status.setText("Movimentação concluída.");
+                }
+                if (currentFolder != null) showFolder(currentFolder);
+            } catch (Exception e) {
+                status.setText("Operação não concluída: " + e.getMessage());
+            } finally {
+                pendingItem = null;
+                pendingOperation = null;
+            }
         }
-        showFolder(folder);
-        status.setText("Pasta aberta. Toque em um arquivo para visualizar.");
     }
 
     private void showFolder(DocumentFile folder) {
+        currentFolder = folder;
         listing.removeAllViews();
         TextView heading = new TextView(this);
         heading.setText("Conteúdo de " + folder.getName());
@@ -86,7 +189,8 @@ public final class MainActivity extends Activity {
         for (DocumentFile item : folder.listFiles()) {
             Button entry = new Button(this);
             String name = item.getName() == null ? "(sem nome)" : item.getName();
-            entry.setText((item.isDirectory() ? "📁  " : "📄  ") + name);
+            String detail = item.isDirectory() ? "Pasta" : NativeBridge.formatBytes(item.length());
+            entry.setText((item.isDirectory() ? "📁  " : "📄  ") + name + "  ·  " + detail);
             entry.setOnClickListener(v -> {
                 if (item.isDirectory()) {
                     showFolder(item);
@@ -99,8 +203,82 @@ public final class MainActivity extends Activity {
                     startActivity(view);
                 }
             });
+            entry.setOnLongClickListener(v -> {
+                showItemActions(item);
+                return true;
+            });
             listing.addView(entry);
         }
+    }
+
+    private void showItemActions(DocumentFile item) {
+        String[] actions = {"Renomear", "Copiar para...", "Mover para...", "Criar ZIP", "Excluir"};
+        new AlertDialog.Builder(this).setTitle(item.getName()).setItems(actions, (dialog, which) -> {
+            if (which == 0) renameItem(item);
+            else if (which == 1 || which == 2) {
+                pendingItem = item;
+                pendingOperation = which == 1 ? "copy" : "move";
+                chooseDestination();
+            } else if (which == 3) zipItem(item);
+            else confirmDelete(item);
+        }).show();
+    }
+
+    private void renameItem(DocumentFile item) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(item.getName());
+        new AlertDialog.Builder(this).setTitle("Novo nome").setView(input)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Renomear", (d, w) -> {
+                    try {
+                        FileOperations.rename(item, input.getText().toString());
+                        status.setText("Item renomeado.");
+                        if (currentFolder != null) showFolder(currentFolder);
+                    } catch (Exception e) { status.setText(e.getMessage()); }
+                }).show();
+    }
+
+    private void confirmDelete(DocumentFile item) {
+        new AlertDialog.Builder(this).setTitle("Excluir item?")
+                .setMessage("Esta ação remove o item selecionado.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Excluir", (d, w) -> {
+                    try {
+                        FileOperations.delete(item);
+                        status.setText("Item excluído.");
+                        if (currentFolder != null) showFolder(currentFolder);
+                    } catch (Exception e) { status.setText(e.getMessage()); }
+                }).show();
+    }
+
+    private void zipItem(DocumentFile item) {
+        try {
+            DocumentFile parent = item.getParentFile();
+            if (parent == null) throw new IllegalStateException("A pasta de origem não foi identificada.");
+            FileOperations.createZip(item, parent, getContentResolver());
+            status.setText("Arquivo ZIP criado na pasta de origem.");
+            showFolder(parent);
+        } catch (Exception e) { status.setText("Falha ao criar ZIP: " + e.getMessage()); }
+    }
+
+    private void createFolder() {
+        if (currentFolder == null || !currentFolder.isDirectory()) {
+            status.setText("Abra uma pasta primeiro.");
+            return;
+        }
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Nome da pasta");
+        new AlertDialog.Builder(this).setTitle("Nova pasta").setView(input)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Criar", (d, w) -> {
+                    String name = input.getText().toString().trim();
+                    if (!name.isEmpty() && currentFolder.createDirectory(name) != null) {
+                        status.setText("Pasta criada.");
+                        showFolder(currentFolder);
+                    } else status.setText("Não foi possível criar a pasta.");
+                }).show();
     }
 
     private void checkShizuku() {
