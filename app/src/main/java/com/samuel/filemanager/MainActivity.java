@@ -345,7 +345,7 @@ public final class MainActivity extends Activity {
             message.append("Gerenciadores detectados: ");
             message.append(report.managers.isEmpty()
                     ? "nenhum identificado (a detecção por pacote pode ser limitada)."
-                    : String.join(", ", report.managers) + ".");
+                    : android.text.TextUtils.join(", ", report.managers) + ".");
             message.append(" ADB: conexão externa de depuração; o APK não consegue ativar nem conceder ADB sozinho.");
             runOnUiThread(() -> status.setText(message.toString()));
         }).start();
