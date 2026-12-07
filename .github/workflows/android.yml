@@ -23,6 +23,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Install Android SDK tools
+        uses: android-actions/setup-android@v3
       - name: Configure Android SDK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
