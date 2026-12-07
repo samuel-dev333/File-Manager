@@ -22,22 +22,24 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "17"
-      - name: Install Android SDK tools
-        uses: android-actions/setup-android@v3
-      - name: Configure Android SDK
+          java-version: "25"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools"
+      - name: Install stable Android SDK components
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           yes | sdkmanager --licenses
-          sdkmanager --install "platform-tools" "platforms;android-36" "ndk;28.2.13676358" "cmake;3.22.1"
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;3.22.1"
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "9.9.3"
+          gradle-version: "9.9.1"
       - uses: actions/setup-node@v6
         with:
-          node-version: "24"
+          node-version: "26"
       - name: Verify project configuration
         run: node tools/verify-project-config.mjs
       - name: Build the single universal APK
@@ -57,7 +59,7 @@ jobs:
 
   windows-zips:
     name: Windows ZIP (${{ matrix.name }})
-    runs-on: windows-2022
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
