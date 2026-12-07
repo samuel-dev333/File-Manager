@@ -2,12 +2,12 @@
 
 Gerenciador de arquivos multiplataforma com interface nativa e permissões explícitas. O projeto se inspira na categoria de gerenciadores e compactadores de arquivos, sem copiar código, marca ou recursos proprietários de outros aplicativos.
 
-## Estado de implementação 0.1.0
+## Versão 1.0.1 — implementação em desenvolvimento
 
 - Android: navegação em pastas autorizadas pelo Storage Access Framework e abertura de arquivos dentro do app.
-- Android: visualizador interno inicial para imagens estáticas (JPEG/JPG, PNG, BMP, WebP e formatos reconhecidos pelo decodificador Android), PDF e texto (TXT, CSV, JSON, XML e LOG).
-- Android: reprodução interna inicial de áudio e vídeo, condicionada aos codecs suportados pelo dispositivo.
-- Android: leitura de conteúdo ZIP e extração para cache privado do app, com proteção contra Zip Slip e limites de quantidade/tamanho.
+- Android: visualizador interno inicial para imagens estáticas, PDF e texto (TXT, CSV, JSON, XML e LOG). A decodificação de imagens depende dos formatos suportados pelo Android.
+- Android: reprodução interna inicial de áudio e vídeo, condicionada aos codecs suportados pelo dispositivo; extensões reconhecidas incluem MP3, WAV, OGG/Opus, FLAC, AAC, M4A, MP4, WebM, MKV, 3GP, AVI e MOV.
+- Android: leitura e extração de ZIP, 7Z, TAR, TGZ, TAR.GZ, TAR.BZ2, TBZ2, TAR.XZ e TXZ, por Apache Commons Compress. A extração usa cache privado, valida caminhos e aplica limites de arquivos e bytes.
 - Sui/Shizuku: detecção do serviço e solicitação de autorização pela API oficial.
 - SU/root: verificação simples, somente após ação explícita do usuário.
 - Windows: janela nativa inicial para escolher e listar pastas.
@@ -82,9 +82,11 @@ A configuração declara Windows 10 1809 como baseline. Os ZIPs de cada arquitet
 
 - Nenhum comando privilegiado é executado em segundo plano.
 - A checagem SU executa apenas o comando `id` para confirmar a identidade efetiva.
-- Windows ainda possui somente a janela nativa de seleção/listagem de pastas; os visualizadores internos ainda não foram portados para Windows.
-- 7Z, RAR, TAR/TGZ, criação de arquivos compactados, edição de documentos Office e suporte a todos os codecs/formats ainda não foram implementados.
-- Operações em lote, exclusão e movimentação ainda não foram implementadas.
+- Windows ainda possui somente a janela nativa de seleção/listagem de pastas; visualizadores internos, reprodutores e integração com arquivos compactados ainda não foram portados.
+- RAR, GZ/BZ2/XZ avulsos, criação de arquivos compactados, edição/visualização avançada de documentos Office e suporte universal a codecs/formats ainda não foram implementados.
+- APK e EXE são reconhecidos como arquivos, mas não são executados pelo visualizador interno. A instalação/execução depende do sistema operacional e de confirmação do usuário.
+- Operações de copiar, mover, excluir, renomear e operações em lote ainda não foram implementadas.
+- GIF é exibido como imagem estática nesta versão; animação GIF e SVG ainda não têm renderizador interno dedicado.
 - A compatibilidade declarada precisa ser confirmada por builds e testes nos sistemas e arquiteturas de destino. A configuração, sozinha, não prova que um artefato já foi compilado ou executado.
 
 ## Licença
