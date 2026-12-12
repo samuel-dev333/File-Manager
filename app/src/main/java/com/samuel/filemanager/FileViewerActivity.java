@@ -120,19 +120,33 @@ public final class FileViewerActivity extends Activity {
                 EditText content = new EditText(this);
                 content.setGravity(android.view.Gravity.TOP);
                 content.setTextSize(14);
+                final int maxTextChars = 500000;
+                boolean truncated;
                 try (InputStream in = getContentResolver().openInputStream(uri);
                      BufferedReader reader = new BufferedReader(new InputStreamReader(in,
                              java.nio.charset.StandardCharsets.UTF_8))) {
                     StringBuilder value = new StringBuilder();
-                    String line; int chars = 0;
-                    while ((line = reader.readLine()) != null && chars < 500000) {
-                        value.append(line).append('\n'); chars += line.length();
+                    char[] buffer = new char[8192];
+                    int read;
+                    while (value.length() <= maxTextChars
+                            && (read = reader.read(buffer, 0,
+                            Math.min(buffer.length, maxTextChars + 1 - value.length()))) != -1) {
+                        value.append(buffer, 0, read);
                     }
+                    truncated = value.length() > maxTextChars;
+                    if (truncated) value.setLength(maxTextChars);
                     content.setText(value.toString());
+                }
+                if (truncated) {
+                    content.setEnabled(false);
+                    TextView warning = new TextView(this);
+                    warning.setText("Arquivo maior que 500.000 caracteres. Exibição parcial em modo somente leitura; salvar foi desativado para evitar perda de conteúdo.");
+                    root.addView(warning);
                 }
                 ScrollView scroll = new ScrollView(this); scroll.addView(content);
                 root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
                 Button save = new Button(this); save.setText("Salvar alterações");
+                save.setEnabled(!truncated);
                 save.setOnClickListener(v -> {
                     try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                         if (out == null) throw new IllegalStateException("O provedor não permite gravação.");
