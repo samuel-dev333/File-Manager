@@ -16,11 +16,13 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 ### Toolchain estável do CI
 - Ubuntu: `ubuntu-latest` (imagem GA mais recente do GitHub Actions).
 - Windows: `windows-latest` (imagem GA mais recente do GitHub Actions).
-- Java de build: Eclipse Temurin 25 LTS; o bytecode-fonte Android continua configurado para Java 17 por compatibilidade do app.
-- Node.js: 26 LTS (a linha 27 está em Alpha e não é usada).
+- Java de build: Eclipse Temurin 25; o código Android é compilado com compatibilidade Java 17.
+- Node.js: 26.
 - Gradle: 9.9.1; Android Gradle Plugin: 9.5.0.
-- Android SDK: API 36 / Build Tools 36.0.0 (API 36 permanece estável; não usar plataforma de preview).
-- Android NDK: r30 LTS. CMake permanece em 3.22.1, a versão já integrada e validada na configuração Android atual, para evitar introduzir incompatibilidade no build nativo sem teste.
+- Android SDK: API 36 / Build Tools 36.0.0.
+- Android NDK: 30.0.16248370; CMake: 3.22.1.
+- Runner Android: `ubuntu-26.04`; runner Windows: `windows-2025-vs2026`.
+- As versões acima refletem o workflow versionado; a aprovação do build depende da execução do GitHub Actions.
 - O workflow usa `android-actions/setup-android@v4`; a versão anterior tentava instalar o pacote SDK legado `tools`, removido do repositório Android e causador direto da falha.
 
 ### Android
@@ -50,7 +52,7 @@ Gerenciador de arquivos multiplataforma com interface nativa e permissões expl�
 - **C e C++:** biblioteca JNI para formatação de tamanhos e componentes nativos Android/Windows.
 - **CMake:** compilação da biblioteca Android e do executável Windows.
 - **XML:** manifesto Android e manifesto de compatibilidade Windows.
-- **JavaScript (Node.js 24):** verificação de configuração das arquiteturas e plataformas na CI.
+- **JavaScript (Node.js 26 no CI):** verificação de configuração das arquiteturas e plataformas na CI.
 - **Python 3:** validação de que o APK contém a biblioteca nativa para todas as ABIs.
 - C# não foi introduzido nesta etapa: o cliente Windows existente é nativo Win32/C++, e acrescentar um runtime .NET sem um componente .NET funcional criaria dependências e DLLs desnecessárias.
 
@@ -85,11 +87,11 @@ Um único workflow, **File Manager - Android APK + Windows ZIPs**, executa jobs 
 - `file-manager-x86_64`: ZIP Windows x86_64.
 - `file-manager-ARM64`: ZIP Windows ARM64.
 
-A CI usa JDK 17, Gradle 9.9.3, Node.js 24, Android NDK 28.2.13676358 e CMake 3.22.1. O script JavaScript valida a matriz de plataformas; o script Python verifica as bibliotecas nativas do APK.
+A CI usa Eclipse Temurin 25, Gradle 9.9.1, Node.js 26, Android SDK/API 36, NDK 30.0.16248370 e CMake 3.22.1. O script JavaScript valida a matriz de plataformas; o script Python verifica as bibliotecas nativas do APK.
 
 ## Build Android
 
-Requer JDK 17, Android SDK, NDK 28.2.13676358, CMake 3.22.1 e Gradle 9.9.3:
+Requer JDK 25 para reproduzir o ambiente do CI, Android SDK/API 36, NDK 30.0.16248370, CMake 3.22.1 e Gradle 9.9.1:
 
     gradle --no-daemon :app:assembleDebug
 

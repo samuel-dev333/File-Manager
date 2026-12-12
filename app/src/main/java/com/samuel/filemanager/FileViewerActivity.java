@@ -53,11 +53,9 @@ public final class FileViewerActivity extends Activity {
                 ImageView image = new ImageView(this);
                 image.setAdjustViewBounds(true);
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                try (InputStream in = getContentResolver().openInputStream(uri)) {
-                    Bitmap bitmap = BitmapFactory.decodeStream(in);
-                    if (bitmap == null) throw new IllegalArgumentException("Imagem não reconhecida.");
-                    image.setImageBitmap(bitmap);
-                }
+                Bitmap bitmap = decodeSampledBitmap(uri);
+                if (bitmap == null) throw new IllegalArgumentException("Imagem não reconhecida.");
+                image.setImageBitmap(bitmap);
                 root.addView(image, new LinearLayout.LayoutParams(-1, 0, 1f));
             } else if (mime != null && mime.startsWith("video/")) {
                 videoView = new VideoView(this);
@@ -120,19 +118,33 @@ public final class FileViewerActivity extends Activity {
                 EditText content = new EditText(this);
                 content.setGravity(android.view.Gravity.TOP);
                 content.setTextSize(14);
+                final int maxTextChars = 500000;
+                boolean truncated;
                 try (InputStream in = getContentResolver().openInputStream(uri);
                      BufferedReader reader = new BufferedReader(new InputStreamReader(in,
                              java.nio.charset.StandardCharsets.UTF_8))) {
                     StringBuilder value = new StringBuilder();
-                    String line; int chars = 0;
-                    while ((line = reader.readLine()) != null && chars < 500000) {
-                        value.append(line).append('\n'); chars += line.length();
+                    char[] buffer = new char[8192];
+                    int read;
+                    while (value.length() <= maxTextChars
+                            && (read = reader.read(buffer, 0,
+                            Math.min(buffer.length, maxTextChars + 1 - value.length()))) != -1) {
+                        value.append(buffer, 0, read);
                     }
+                    truncated = value.length() > maxTextChars;
+                    if (truncated) value.setLength(maxTextChars);
                     content.setText(value.toString());
+                }
+                if (truncated) {
+                    content.setEnabled(false);
+                    TextView warning = new TextView(this);
+                    warning.setText("Arquivo maior que 500.000 caracteres. Exibição parcial em modo somente leitura; salvar foi desativado para evitar perda de conteúdo.");
+                    root.addView(warning);
                 }
                 ScrollView scroll = new ScrollView(this); scroll.addView(content);
                 root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
                 Button save = new Button(this); save.setText("Salvar alterações");
+                save.setEnabled(!truncated);
                 save.setOnClickListener(v -> {
                     try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                         if (out == null) throw new IllegalStateException("O provedor não permite gravação.");
@@ -176,6 +188,30 @@ public final class FileViewerActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
+    private Bitmap decodeSampledBitmap(Uri uri) throws Exception {
+        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int targetWidth = Math.max(1, metrics.widthPixels);
+        int targetHeight = Math.max(1, metrics.heightPixels);
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IllegalStateException("Não foi possível abrir a imagem.");
+            BitmapFactory.decodeStream(in, null, bounds);
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0)
+            throw new IllegalArgumentException("Imagem não reconhecida.");
+        int sample = 1;
+        while (bounds.outWidth / (sample * 2) >= targetWidth
+                && bounds.outHeight / (sample * 2) >= targetHeight
+                && sample <= (1 << 14)) sample *= 2;
+        BitmapFactory.Options decode = new BitmapFactory.Options();
+        decode.inSampleSize = sample;
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IllegalStateException("Não foi possível reabrir a imagem.");
+            return BitmapFactory.decodeStream(in, null, decode);
+        }
+    }
+
     private boolean isSupportedArchive(String name) {
         return name.endsWith(".zip") || name.endsWith(".7z") || name.endsWith(".tar")
                 || name.endsWith(".tgz") || name.endsWith(".tar.gz")
@@ -188,10 +224,20 @@ public final class FileViewerActivity extends Activity {
 
     private File cacheArchive(Uri uri, String name) throws Exception {
         File file = new File(getCacheDir(), "archive_" + System.currentTimeMillis() + "_" + name);
+        long total = 0;
         try (InputStream in = getContentResolver().openInputStream(uri);
              FileOutputStream out = new FileOutputStream(file)) {
+            if (in == null) throw new IllegalStateException("Não foi possível abrir o arquivo compactado.");
             byte[] buffer = new byte[8192]; int read;
-            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > 512L * 1024L * 1024L)
+                    throw new IllegalStateException("Arquivo compactado excede o limite de cache de 512 MB.");
+                out.write(buffer, 0, read);
+            }
+        } catch (Exception error) {
+            if (file.exists()) file.delete();
+            throw error;
         }
         return file;
     }
